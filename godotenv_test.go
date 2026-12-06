@@ -725,3 +725,32 @@ func TestParserErrors(t *testing.T) {
 		})
 	}
 }
+
+// Marshal writes a value that ends with a quote as `K="a\""`, and the parser used to trim every
+// quote character around a quoted value, which ate that escaped quote and left its backslash:
+// `say "hi"` came back as `say "hi\`.
+func TestMarshalRoundTripQuotedValue(t *testing.T) {
+	env := map[string]string{
+		"ENDS_WITH_QUOTE": `say "hi"`,
+		"QUOTED":          `"quoted"`,
+		"QUOTE_ONLY":      `"`,
+		"PLAIN":           "hello",
+		"MULTILINE":       "line1\nline2",
+	}
+
+	out, err := Marshal(env)
+	if err != nil {
+		t.Fatalf("Marshal errored: %q", err)
+	}
+
+	back, err := Unmarshal(out)
+	if err != nil {
+		t.Fatalf("Unmarshal errored: %q", err)
+	}
+
+	for k, want := range env {
+		if got := back[k]; got != want {
+			t.Errorf("%s: wanted %q, got %q (marshaled as:\n%s)", k, want, got, out)
+		}
+	}
+}

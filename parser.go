@@ -182,9 +182,10 @@ func extractVarValue(src []byte, vars map[string]string) (value string, rest []b
 			continue
 		}
 
-		// trim quotes
-		trimFunc := isCharFunc(rune(quote))
-		value = string(bytes.TrimLeftFunc(bytes.TrimRightFunc(src[0:i], trimFunc), trimFunc))
+		// strip the opening quote and the terminator only. Trimming every quote character
+		// would also eat a quote that ends the value, e.g. the escaped one in `K="a\""`,
+		// which is written by Marshal for a value that ends with a quote.
+		value = string(src[1:i])
 		if quote == prefixDoubleQuote {
 			// unescape newlines for double quote (this is compat feature)
 			// and expand environment variables
