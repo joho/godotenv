@@ -705,7 +705,7 @@ func TestWhitespace(t *testing.T) {
 	}
 }
 
-func TestParserErrors(t *testing.T) {
+func TestQuoteErrorOmitsValue(t *testing.T) {
 	cases := map[string]struct {
 		input   string
 		err     error
