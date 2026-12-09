@@ -707,20 +707,31 @@ func TestWhitespace(t *testing.T) {
 
 func TestParserErrors(t *testing.T) {
 	cases := map[string]struct {
-		input string
-		err   error
+		input   string
+		err     error
+		message string
 	}{
-		"UnterminatedQuote": {
-			input: "foo=\"bar",
-			err:   ErrUnterminatedQuote,
+		"unterminated double quote": {
+			input:   "API_TOKEN=\"test-only-token",
+			err:     ErrUnterminatedQuote,
+			message: "line 1: unterminated quoted value",
+		},
+		"unterminated single quote after carriage return": {
+			input:   "OK=first\rKEY='dummy-value\nNEXT=dummy-later-value",
+			err:     ErrUnterminatedQuote,
+			message: "line 2: unterminated quoted value",
 		},
 	}
 
 	for n, c := range cases {
 		t.Run(n, func(t *testing.T) {
-			v, err := Unmarshal(c.input)
+			_, err := Unmarshal(c.input)
 			if !errors.Is(err, c.err) {
-				t.Errorf("Input: %q Expected:\t %q\nGot:\t %q Val: %v", c.input, c.err, err, v)
+				t.Fatalf("expected %v, got %v", c.err, err)
+			}
+			// Values can contain passwords or API tokens. Check the exact message to catch leaks into logs.
+			if got := err.Error(); got != c.message {
+				t.Errorf("expected %q, got %q", c.message, got)
 			}
 		})
 	}
