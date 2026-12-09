@@ -41,7 +41,7 @@ func parseBytes(src []byte, out map[string]string) error {
 
 		value, left, err := extractVarValue(left, out)
 		if err != nil {
-			return err
+			return parseErrorAt(src, cutset, err)
 		}
 
 		out[key] = value
@@ -49,6 +49,14 @@ func parseBytes(src []byte, out map[string]string) error {
 	}
 
 	return nil
+}
+
+// Report the statement's starting line without including any of its contents.
+func parseErrorAt(src, statement []byte, err error) error {
+	before := src[:len(src)-len(statement)]
+	// parseBytes has already normalized CRLF, so each remaining CR or LF ends a line.
+	line := 1 + bytes.Count(before, []byte{'\n'}) + bytes.Count(before, []byte{'\r'})
+	return fmt.Errorf("line %d: %w", line, err)
 }
 
 // getStatementPosition returns position of statement begin.
@@ -194,13 +202,7 @@ func extractVarValue(src []byte, vars map[string]string) (value string, rest []b
 		return value, src[i+1:], nil
 	}
 
-	// return formatted error if quoted string is not terminated
-	valEndIndex := bytes.IndexFunc(src, isCharFunc('\n'))
-	if valEndIndex == -1 {
-		valEndIndex = len(src)
-	}
-
-	return "", nil, fmt.Errorf("%w %s", ErrUnterminatedQuote, src[:valEndIndex])
+	return "", nil, ErrUnterminatedQuote
 }
 
 func expandEscapes(str string) string {
