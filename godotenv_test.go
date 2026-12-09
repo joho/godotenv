@@ -210,6 +210,23 @@ func TestKeyNameCharsetRejectsDisallowed(t *testing.T) {
 	}
 }
 
+func TestInvalidKeyOmitsValues(t *testing.T) {
+	input := "OK='first\r\nsecond'\r\n" +
+		"# comment\r\n\r\n" +
+		"API@TOKEN=test-only-token\r\n" +
+		"DATABASE_PASSWORD=test-only-password"
+
+	_, err := Unmarshal(input)
+	if !errors.Is(err, ErrUnexpectedChar) {
+		t.Fatalf("expected ErrUnexpectedChar, got %v", err)
+	}
+	// Both the malformed assignment and later lines can contain credentials.
+	const want = "line 5: unexpected character in variable name"
+	if got := err.Error(); got != want {
+		t.Errorf("expected %q, got %q", want, got)
+	}
+}
+
 func TestLoadQuotedEnv(t *testing.T) {
 	envFileName := "fixtures/quoted.env"
 	expectedValues := map[string]string{
