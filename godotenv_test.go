@@ -210,7 +210,7 @@ func TestKeyNameCharsetRejectsDisallowed(t *testing.T) {
 	}
 }
 
-func TestInvalidVariableNameErrorOmitsValues(t *testing.T) {
+func TestInvalidKeyOmitsValues(t *testing.T) {
 	input := "OK='first\r\nsecond'\r\n" +
 		"# comment\r\n\r\n" +
 		"API@TOKEN=test-only-token\r\n" +
