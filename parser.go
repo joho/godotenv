@@ -36,6 +36,9 @@ func parseBytes(src []byte, out map[string]string) error {
 
 		key, left, err := locateKeyName(cutset)
 		if err != nil {
+			if errors.Is(err, ErrUnexpectedChar) {
+				return parseErrorAt(src, cutset, err)
+			}
 			return err
 		}
 
@@ -49,6 +52,14 @@ func parseBytes(src []byte, out map[string]string) error {
 	}
 
 	return nil
+}
+
+// Report the statement's starting line without including any of its contents.
+func parseErrorAt(src, statement []byte, err error) error {
+	before := src[:len(src)-len(statement)]
+	// parseBytes has already normalized CRLF, so each remaining CR or LF ends a line.
+	line := 1 + bytes.Count(before, []byte{'\n'}) + bytes.Count(before, []byte{'\r'})
+	return fmt.Errorf("line %d: %w", line, err)
 }
 
 // getStatementPosition returns position of statement begin.
@@ -109,10 +120,7 @@ loop:
 				continue
 			}
 
-			return "", nil, fmt.Errorf(
-				`%w %q in variable name near %q`,
-				ErrUnexpectedChar,
-				string(char), string(src))
+			return "", nil, fmt.Errorf("%w in variable name", ErrUnexpectedChar)
 		}
 	}
 
