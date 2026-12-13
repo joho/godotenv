@@ -296,6 +296,26 @@ func TestExpanding(t *testing.T) {
 			"FOO=test\nBAR=\"foo\\${FOO} ${FOO}\"",
 			map[string]string{"FOO": "test", "BAR": "foo${FOO} test"},
 		},
+		{
+			"preserves a closing brace after a bare variable",
+			"FOO=test\nBAR=$FOO}",
+			map[string]string{"FOO": "test", "BAR": "test}"},
+		},
+		{
+			"preserves a closing brace after a bare variable in double quotes",
+			"FOO=test\nBAR=\"$FOO}\"",
+			map[string]string{"FOO": "test", "BAR": "test}"},
+		},
+		{
+			"does not expand an unclosed braced variable",
+			"FOO=test\nBAR=${FOO",
+			map[string]string{"FOO": "test", "BAR": "${FOO"},
+		},
+		{
+			"preserves a closing brace after a braced variable",
+			"FOO=test\nBAR=${FOO}}",
+			map[string]string{"FOO": "test", "BAR": "test}"},
+		},
 	}
 
 	for _, tt := range tests {
