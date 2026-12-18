@@ -12,14 +12,21 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
-      - name: Generate build files
-        uses: thatisuday/go-cross-build@v1.1.0
+      - name: Setup go
+        uses: actions/setup-go@v6
         with:
-            platforms: 'linux/amd64, linux/ppc64le, darwin/amd64, darwin/arm64, windows/amd64'
-            package: 'cmd/godotenv'
-            name: 'godotenv'
-            compress: 'true'
-            dest: 'dist'
+          go-version: '1.26'
+      - name: Generate build files
+        run: |
+          mkdir -p dist
+          for platform in linux/amd64 linux/ppc64le darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
+            os=${platform%/*}; arch=${platform#*/}
+            bin=godotenv; [ "$os" = windows ] && bin=godotenv.exe
+            GOOS=$os GOARCH=$arch go build -o build/$bin ./cmd/godotenv
+            cp README.md build/
+            tar -czf dist/godotenv-$os-$arch.tar.gz -C build $bin README.md
+            rm -rf build
+          done
       - name: Publish Binaries
         uses: svenstaro/upload-release-action@v2
         with:
