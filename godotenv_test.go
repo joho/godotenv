@@ -450,6 +450,17 @@ func TestParsing(t *testing.T) {
 	}
 }
 
+func TestLinesToIgnoreCROnly(t *testing.T) {
+	got, err := Unmarshal("A=1\r# comment\rB=2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"A": "1", "B": "2"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("expected %#v, got %#v", want, got)
+	}
+}
+
 func TestLinesToIgnore(t *testing.T) {
 	cases := map[string]struct {
 		input string

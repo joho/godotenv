@@ -67,7 +67,7 @@ func getStatementStart(src []byte) []byte {
 		}
 
 		// skip comment section
-		pos = bytes.IndexFunc(src, isCharFunc('\n'))
+		pos = bytes.IndexFunc(src, isLineEnd)
 		if pos == -1 {
 			return nil
 		}
