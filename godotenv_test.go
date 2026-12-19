@@ -262,6 +262,11 @@ func TestExpanding(t *testing.T) {
 			map[string]string{"FOO": "test", "BAR": "test"},
 		},
 		{
+			"expands variables with dots in their names",
+			"FOO.BAR=test\nBAZ=${FOO.BAR}",
+			map[string]string{"FOO.BAR": "test", "BAZ": "test"},
+		},
+		{
 			"parses variables wrapped in brackets",
 			"FOO=test\nBAR=${FOO}bar",
 			map[string]string{"FOO": "test", "BAR": "testbar"},
