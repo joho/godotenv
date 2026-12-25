@@ -296,6 +296,36 @@ func TestExpanding(t *testing.T) {
 			"FOO=test\nBAR=\"foo\\${FOO} ${FOO}\"",
 			map[string]string{"FOO": "test", "BAR": "foo${FOO} test"},
 		},
+		{
+			"uses default for unset variable",
+			"BAR=${GODOTENV_TEST_UNSET:-fallback}",
+			map[string]string{"BAR": "fallback"},
+		},
+		{
+			"uses default for empty variable",
+			"FOO=\nBAR=${FOO:-fallback}",
+			map[string]string{"BAR": "fallback"},
+		},
+		{
+			"keeps set variable instead of default",
+			"FOO=test\nBAR=${FOO:-fallback}",
+			map[string]string{"BAR": "test"},
+		},
+		{
+			"uses default in double quoted value",
+			`FOO="${GODOTENV_TEST_UNSET:-https://example.com/a:b}"`,
+			map[string]string{"FOO": "https://example.com/a:b"},
+		},
+		{
+			"does not expand escaped variable with default",
+			`FOO="foo\${GODOTENV_TEST_UNSET:-fallback}"`,
+			map[string]string{"FOO": "foo${GODOTENV_TEST_UNSET:-fallback}"},
+		},
+		{
+			"preserves characters after unbraced variable",
+			"FOO=test\nBAR=$FOO:-fallback",
+			map[string]string{"BAR": "test:-fallback"},
+		},
 	}
 
 	for _, tt := range tests {
@@ -310,6 +340,26 @@ func TestExpanding(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestExpandDefaultFromEnvironment(t *testing.T) {
+	t.Setenv("GODOTENV_TEST_DEFAULT_SET", "from-env")
+	t.Setenv("GODOTENV_TEST_DEFAULT_EMPTY", "")
+
+	env, err := Parse(strings.NewReader("SET=${GODOTENV_TEST_DEFAULT_SET:-fallback}\nEMPTY=${GODOTENV_TEST_DEFAULT_EMPTY:-fallback}\nUNSET=${GODOTENV_TEST_DEFAULT_UNSET:-fallback}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected := map[string]string{
+		"SET":   "from-env",
+		"EMPTY": "fallback",
+		"UNSET": "fallback",
+	}
+	for k, v := range expected {
+		if env[k] != v {
+			t.Errorf("Expected %s to be %q, got %q", k, v, env[k])
+		}
 	}
 }
 

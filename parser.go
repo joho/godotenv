@@ -264,7 +264,7 @@ func isLineEnd(r rune) bool {
 
 var (
 	escapeRegex        = regexp.MustCompile(`\\.`)
-	expandVarRegex     = regexp.MustCompile(`(\\)?(\$)(\()?\{?([A-Z0-9_]+)?\}?`)
+	expandVarRegex     = regexp.MustCompile(`(\\)?(\$)(\()?(\{)?([A-Z0-9_]+)?(:-[^}]*)?(\})?`)
 	unescapeCharsRegex = regexp.MustCompile(`\\([^$])`)
 )
 
@@ -277,14 +277,28 @@ func expandVariables(v string, m map[string]string) string {
 		}
 		if submatch[1] == "\\" || submatch[2] == "(" {
 			return submatch[0][1:]
-		} else if submatch[4] != "" {
-			if val, ok := m[submatch[4]]; ok {
+		} else if submatch[5] != "" {
+			name := submatch[5]
+			val, ok := m[name]
+			if !ok {
+				val, ok = os.LookupEnv(name)
+			}
+			// a default only belongs to the braced ${VAR:-default} form
+			if submatch[4] == "{" && submatch[6] != "" {
+				if !ok || val == "" {
+					return strings.TrimPrefix(submatch[6], ":-")
+				}
+			}
+			if submatch[4] == "" && submatch[6] != "" {
+				if ok {
+					return val + submatch[6] + submatch[7]
+				}
+				return m[name] + submatch[6] + submatch[7]
+			}
+			if ok {
 				return val
 			}
-			if val, ok := os.LookupEnv(submatch[4]); ok {
-				return val
-			}
-			return m[submatch[4]]
+			return m[name]
 		}
 		return s
 	})
