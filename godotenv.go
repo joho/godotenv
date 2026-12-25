@@ -27,13 +27,19 @@ const doubleQuoteSpecialChars = "\\\n\r\"!$`"
 
 // Parse reads an env file from io.Reader, returning a map of keys and values.
 func Parse(r io.Reader) (map[string]string, error) {
+	return parseWithExisting(r, nil)
+}
+
+func parseWithExisting(r io.Reader, existing map[string]string) (map[string]string, error) {
 	var buf bytes.Buffer
 	_, err := io.Copy(&buf, r)
 	if err != nil {
 		return nil, err
 	}
 
-	return UnmarshalBytes(buf.Bytes())
+	out := make(map[string]string)
+	err = parseBytesWithExisting(buf.Bytes(), out, existing)
+	return out, err
 }
 
 // Load will read your env file(s) and load them into ENV for this process.
@@ -201,20 +207,26 @@ func filenamesOrDefault(filenames []string) []string {
 }
 
 func loadFile(filename string, overload bool) error {
-	envMap, err := readFile(filename)
+	var currentEnv map[string]string
+	if !overload {
+		currentEnv = map[string]string{}
+		for _, rawEnvLine := range os.Environ() {
+			parts := strings.SplitN(rawEnvLine, "=", 2)
+			val := ""
+			if len(parts) == 2 {
+				val = parts[1]
+			}
+			currentEnv[parts[0]] = val
+		}
+	}
+
+	envMap, err := readFileWithEnv(filename, currentEnv)
 	if err != nil {
 		return err
 	}
 
-	currentEnv := map[string]bool{}
-	rawEnv := os.Environ()
-	for _, rawEnvLine := range rawEnv {
-		key := strings.Split(rawEnvLine, "=")[0]
-		currentEnv[key] = true
-	}
-
 	for key, value := range envMap {
-		if !currentEnv[key] || overload {
+		if _, exists := currentEnv[key]; !exists || overload {
 			_ = os.Setenv(key, value)
 		}
 	}
@@ -223,13 +235,17 @@ func loadFile(filename string, overload bool) error {
 }
 
 func readFile(filename string) (envMap map[string]string, err error) {
+	return readFileWithEnv(filename, nil)
+}
+
+func readFileWithEnv(filename string, existing map[string]string) (envMap map[string]string, err error) {
 	file, err := os.Open(filename)
 	if err != nil {
 		return
 	}
 	defer file.Close()
 
-	return Parse(file)
+	return parseWithExisting(file, existing)
 }
 
 func doubleQuoteEscape(line string) string {
