@@ -250,6 +250,142 @@ func TestSubstitutions(t *testing.T) {
 	loadEnvAndCompareValues(t, Load, envFileName, expectedValues, presets)
 }
 
+func TestLoadSubstitutionsPreferExistingEnv(t *testing.T) {
+	envFileName := "fixtures/substitutions.env"
+
+	t.Run("Load expands using existing env value", func(t *testing.T) {
+		presets := map[string]string{
+			"OPTION_A":      "existing",
+			"GLOBAL_OPTION": "global",
+		}
+		expectedValues := map[string]string{
+			"OPTION_A": "existing",
+			"OPTION_B": "existing",
+			"OPTION_C": "existing",
+			"OPTION_D": "existingexisting",
+			"OPTION_E": "",
+			"OPTION_F": "global",
+		}
+		loadEnvAndCompareValues(t, Load, envFileName, expectedValues, presets)
+	})
+
+	t.Run("Load expands using empty existing env value", func(t *testing.T) {
+		presets := map[string]string{
+			"OPTION_A": "",
+		}
+		expectedValues := map[string]string{
+			"OPTION_A": "",
+			"OPTION_B": "",
+			"OPTION_C": "",
+			"OPTION_D": "",
+		}
+		loadEnvAndCompareValues(t, Load, envFileName, expectedValues, presets)
+	})
+
+	t.Run("Load preserves equals signs and does not re-expand existing env values", func(t *testing.T) {
+		presets := map[string]string{
+			"OPTION_A":      "a=b$GLOBAL_OPTION",
+			"GLOBAL_OPTION": "global",
+		}
+		expectedValues := map[string]string{
+			"OPTION_A": "a=b$GLOBAL_OPTION",
+			"OPTION_B": "a=b$GLOBAL_OPTION",
+			"OPTION_C": "a=b$GLOBAL_OPTION",
+			"OPTION_F": "global",
+		}
+		loadEnvAndCompareValues(t, Load, envFileName, expectedValues, presets)
+	})
+
+	t.Run("Overload expands using file value over existing env", func(t *testing.T) {
+		presets := map[string]string{
+			"OPTION_A":      "existing",
+			"GLOBAL_OPTION": "global",
+		}
+		expectedValues := map[string]string{
+			"OPTION_A": "1",
+			"OPTION_B": "1",
+			"OPTION_C": "1",
+			"OPTION_D": "11",
+			"OPTION_E": "",
+			"OPTION_F": "global",
+		}
+		loadEnvAndCompareValues(t, Overload, envFileName, expectedValues, presets)
+	})
+}
+
+func TestLoadMultiFileSubstitutionsPreferEarlierFile(t *testing.T) {
+	os.Clearenv()
+
+	err := Load("fixtures/hyphen.env", "fixtures/substitutions.env")
+	if err != nil {
+		t.Fatalf("Error loading env files: %v", err)
+	}
+
+	expectedValues := map[string]string{
+		"OPTION_A": "abc",
+		"OPTION-B": "def",
+		"OPTION_B": "abc",
+		"OPTION_C": "abc",
+		"OPTION_D": "abcabc",
+	}
+	for k, want := range expectedValues {
+		if got := os.Getenv(k); got != want {
+			t.Errorf("Mismatch for key %q: expected %q, got %q", k, want, got)
+		}
+	}
+}
+
+func TestUnmarshalPrefersFileOverProcessEnv(t *testing.T) {
+	os.Clearenv()
+	os.Setenv("OPTION_A", "existing")
+
+	got, err := Unmarshal("OPTION_A=from_file\nOPTION_B=${OPTION_A}")
+	if err != nil {
+		t.Fatalf("Unexpected error: %v", err)
+	}
+
+	want := map[string]string{
+		"OPTION_A": "from_file",
+		"OPTION_B": "from_file",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Expected %#v, got %#v", want, got)
+	}
+}
+
+func TestParseBytesWithExistingEdgeCases(t *testing.T) {
+	t.Run("multiline value on existing key advances cleanly", func(t *testing.T) {
+		out := make(map[string]string)
+		err := parseBytesWithExisting(
+			[]byte("OPTION_A=\"line 1\nline 2\"\nOPTION_B=${OPTION_A}"),
+			out,
+			map[string]string{"OPTION_A": "existing"},
+		)
+		if err != nil {
+			t.Fatalf("Unexpected error: %v", err)
+		}
+		want := map[string]string{
+			"OPTION_A": "existing",
+			"OPTION_B": "existing",
+		}
+		if !reflect.DeepEqual(out, want) {
+			t.Errorf("Expected %#v, got %#v", want, out)
+		}
+	})
+
+	t.Run("syntax error on existing key is still reported", func(t *testing.T) {
+		out := make(map[string]string)
+		err := parseBytesWithExisting(
+			[]byte("OPTION_A=\"unterminated\nOPTION_B=2"),
+			out,
+			map[string]string{"OPTION_A": "existing"},
+		)
+		if !errors.Is(err, ErrUnterminatedQuote) {
+			t.Errorf("Expected %v, got %v", ErrUnterminatedQuote, err)
+		}
+	})
+}
+
 func TestExpanding(t *testing.T) {
 	tests := []struct {
 		name     string

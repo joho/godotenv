@@ -25,6 +25,10 @@ var (
 )
 
 func parseBytes(src []byte, out map[string]string) error {
+	return parseBytesWithExisting(src, out, nil)
+}
+
+func parseBytesWithExisting(src []byte, out map[string]string, existing map[string]string) error {
 	src = bytes.ReplaceAll(src, []byte("\r\n"), []byte("\n"))
 	cutset := src
 	for {
@@ -44,7 +48,11 @@ func parseBytes(src []byte, out map[string]string) error {
 			return err
 		}
 
-		out[key] = value
+		if existingVal, exists := existing[key]; exists {
+			out[key] = existingVal
+		} else {
+			out[key] = value
+		}
 		cutset = left
 	}
 
