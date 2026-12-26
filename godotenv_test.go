@@ -262,6 +262,31 @@ func TestExpanding(t *testing.T) {
 			map[string]string{"FOO": "test", "BAR": "test"},
 		},
 		{
+			"expands variables with dots in their names",
+			"FOO.BAR=test\nBAZ=${FOO.BAR}",
+			map[string]string{"FOO.BAR": "test", "BAZ": "test"},
+		},
+		{
+			"expands variables with hyphens in their names",
+			"FOO-BAR=test\nBAZ=${FOO-BAR}",
+			map[string]string{"FOO-BAR": "test", "BAZ": "test"},
+		},
+		{
+			"stops an unbraced name at a dot",
+			"FOO=test\nBAR=$FOO.example.com",
+			map[string]string{"FOO": "test", "BAR": "test.example.com"},
+		},
+		{
+			"stops an unbraced name at a dot in double quotes",
+			"H=host\nURL=\"https://$H.example.com/a\"",
+			map[string]string{"H": "host", "URL": "https://host.example.com/a"},
+		},
+		{
+			"stops an unbraced name at a hyphen",
+			"H=host\nP=8080\nADDR=$H-$P",
+			map[string]string{"H": "host", "P": "8080", "ADDR": "host-8080"},
+		},
+		{
 			"parses variables wrapped in brackets",
 			"FOO=test\nBAR=${FOO}bar",
 			map[string]string{"FOO": "test", "BAR": "testbar"},
